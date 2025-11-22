@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Finnish PIC Validator and Generator</title>
+<script>
+let checkTable = "0123456789ABCDEFHJKLMNPRSTUVWXY";
+
+function getCheck(numStr) {
+  let num = parseInt(numStr);
+  let mod = num % 31;
+  return checkTable[mod];
+}
+
+function isLeapYear(year) {
+  return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+}
+
+function daysInMonth(month, year) {
+  if (month === 2) return isLeapYear(year) ? 29 : 28;
+  return [0,31,28,31,30,31,30,31,31,30,31,30,31][month];
+}
+
+function validateDate(dd, mm, yy, sign) {
+  let centuryMap = {'+':1800, '-':1900, 'A':2000};
+  if (!(sign in centuryMap)) return false;
+  let century = centuryMap[sign];
+  let year = century + parseInt(yy);
+  if (isNaN(year)) return false;
+  mm = parseInt(mm);
+  dd = parseInt(dd);
+  if (mm < 1 || mm > 12 || dd < 1 || dd > daysInMonth(mm, year)) return false;
+  return true;
+}
+
+function getSex(iii) {
+  let last = parseInt(iii) % 10;
+  return last % 2 === 0 ? 'Female' : 'Male';
+}
+
+function calculateAge(birthDate, currentDate = new Date(2025, 10, 22)) {
+  let age = currentDate.getFullYear() - birthDate.getFullYear();
+  let m = currentDate.getMonth() - birthDate.getMonth();
+  if (m < 0 || (m === 0 && currentDate.getDate() < birthDate.getDate())) {
+    age--;
+  }
+  return age;
+}
+
+function detailedAge(birthDate, currentDate = new Date(2025, 10, 22)) {
+  let years = currentDate.getFullYear() - birthDate.getFullYear();
+  let months = currentDate.getMonth() - birthDate.getMonth();
+  let days = currentDate.getDate() - birthDate.getDate();
+  if (days < 0) {
+    months--;
+    days += new Date(currentDate.getFullYear(), currentDate.getMonth(), 0).getDate();
+  }
+  if (months < 0) {
+    years--;
+    months += 12;
+  }
+  return `${years} years ${months} months ${days} days`;
+}
+
+function validatePIC(pic) {
+  pic = pic.toUpperCase();
+  if (pic.length !== 11) return {valid: false};
+  let dd = pic.substring(0,2);
+  let mm = pic.substring(2,4);
+  let yy = pic.substring(4,6);
+  let sign = pic.charAt(6);
+  let iii = pic.substring(7,10);
+  let check = pic.charAt(10);
+  if (!/^\d{6}[-+A]\d{3}[0-9A-Y]$/i.test(pic)) return {valid: false};
+  let num9 = dd + mm + yy + iii;
+  if (getCheck(num9) !== check) return {valid: false};
+  if (!validateDate(dd, mm, yy, sign)) return {valid: false};
+  let intIii = parseInt(iii);
+  if (intIii < 2 || intIii > 999) return {valid: false};
+  let sex = getSex(iii);
+  let centuryMap = {'+':1800, '-':1900, 'A':2000};
+  let year = centuryMap[sign] + parseInt(yy);
+  let birth = new Date(year, parseInt(mm)-1, parseInt(dd));
+  let age = calculateAge(birth);
+  let detailed = detailedAge(birth);
+  return {valid: true, sex: sex, age: age, detailedAge: detailed};
+}
+
+function createCheck(partial) {
+  partial = partial.toUpperCase();
+  if (partial.length !== 10) return 'Invalid format';
+  let dd = partial.substring(0,2);
+  let mm = partial.substring(2,4);
+  let yy = partial.substring(4,6);
+  let sign = partial.charAt(6);
+  let iii = partial.substring(7,10);
+  if (!/^\d{6}[-+A]\d{3}$/.test(partial)) return 'Invalid format';
+  if (!validateDate(dd, mm, yy, sign)) return 'Invalid date';
+  let intIii = parseInt(iii);
+  if (intIii < 2 || intIii > 999) return 'Invalid individual number';
+  let num9 = dd + mm + yy + iii;
+  return getCheck(num9);
+}
+
+function checkPIC() {
+  let input = document.getElementById('picInput').value;
+  let result = validatePIC(input);
+  let output = document.getElementById('validateOutput');
+  if (result.valid) {
+    output.innerHTML = `Is valid: true<br>Sex: ${result.sex}<br>Age: ${result.age} (as of November 22, 2025)<br>(${result.detailedAge})`;
+  } else {
+    output.innerHTML = 'Is valid: false';
+  }
+}
+
+function generateCheck() {
+  let input = document.getElementById('partialInput').value;
+  let result = createCheck(input);
+  document.getElementById('createOutput').innerHTML = result;
+}
+
+function generateFull() {
+  let birth = document.getElementById('birthInput').value;
+  let gender = document.querySelector('input[name="gender"]:checked')?.value;
+  let iii = document.getElementById('iiiInput').value;
+  if (!birth || !gender || !iii) {
+    alert('Please fill all fields.');
+    return;
+  }
+  let parts = birth.split('/');
+  if (parts.length !== 3) {
+    alert('Invalid date format. Use DD/MM/YYYY.');
+    return;
+  }
+  let dd = parts[0].padStart(2, '0');
+  let mm = parts[1].padStart(2, '0');
+  let yyyy = parseInt(parts[2]);
+  if (isNaN(yyyy) || yyyy < 1800 || yyyy > 2099) {
+    alert('Invalid year (1800-2099).');
+    return;
+  }
+  let yy = (yyyy % 100).toString().padStart(2, '0');
+  let sign;
+  if (yyyy >= 1800 && yyyy <= 1899) sign = '+';
+  else if (yyyy >= 1900 && yyyy <= 1999) sign = '-';
+  else if (yyyy >= 2000 && yyyy <= 2099) sign = 'A';
+  else {
+    alert('Unsupported century.');
+    return;
+  }
+  if (!validateDate(dd, mm, yy, sign)) {
+    alert('Invalid date.');
+    return;
+  }
+  let intIii = parseInt(iii);
+  if (isNaN(intIii) || intIii < 2 || intIii > 899) {
+    alert('Individual number must be between 2 and 899.');
+    return;
+  }
+  let parity = intIii % 2;
+  let expectedParity = gender === 'F' ? 0 : 1;
+  if (parity !== expectedParity) {
+    alert(`Individual number must be ${expectedParity === 0 ? 'even' : 'odd'} for ${gender === 'F' ? 'Female' : 'Male'}.`);
+    return;
+  }
+  let iiiStr = iii.padStart(3, '0');
+  let num9 = dd + mm + yy + iiiStr;
+  let check = getCheck(num9);
+  let pic = dd + mm + yy + sign + iiiStr + check;
+  document.getElementById('generateOutput').innerHTML = pic;
+}
+</script>
+</head>
+<body>
+<h2>1. PIC Validator</h2>
+<input id="picInput" type="text" placeholder="e.g. 131052-308T">
+<button onclick="checkPIC()">Validate</button>
+<div id="validateOutput"></div>
+
+<h2>2. Check Character Creator</h2>
+<input id="partialInput" type="text" placeholder="e.g. 131052-308">
+<button onclick="generateCheck()">Generate Check</button>
+<div id="createOutput"></div>
+
+<h2>Full PIC Generator</h2>
+<p>Instructions for input:</p>
+<ul>
+<li>Birthdate: Enter in DD/MM/YYYY format (e.g., 13/10/1952).</li>
+<li>Gender/Sex: Select F for Female or M for Male.</li>
+<li>Century sign (+/-/A) is automatically selected based on the birth year.</li>
+<li>Individual number: Enter a number from 2 to 899. It must be even for Female, odd for Male.</li>
+<li>The check character is calculated using division by 31 and the code table.</li>
+</ul>
+Birthdate: <input id="birthInput" type="text" placeholder="DD/MM/YYYY"><br>
+Gender: <input type="radio" name="gender" value="F"> F (Female)
+<input type="radio" name="gender" value="M"> M (Male)<br>
+Individual number (2-899): <input id="iiiInput" type="number" min="2" max="899"><br>
+<button onclick="generateFull()">Generate PIC</button>
+<div id="generateOutput"></div>
+
+
+</html>
